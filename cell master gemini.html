@@ -1,0 +1,140 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cell Master</title>
+    <style>
+        body { font-family: sans-serif; background-color: #e2e8f0; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; -webkit-text-size-adjust: 100%; }
+        .quiz-card { background: white; width: 90%; max-width: 450px; padding: 20px; border-radius: 15px; border: 3px solid #334155; text-align: center; }
+        .header { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; color: #4a90e2; }
+        .emoji { font-size: 3rem; margin-bottom: 10px; display: block; }
+        .q-text { font-size: 1.1rem; font-weight: bold; margin-bottom: 20px; display: block; min-height: 60px; }
+        .options { display: grid; gap: 10px; }
+        .opt-btn { padding: 15px; font-size: 1rem; border: 2px solid #cbd5e1; border-radius: 10px; background: #f8fafc; text-align: left; -webkit-tap-highlight-color: transparent; }
+        .correct { background-color: #28a745 !important; color: white; }
+        .wrong { background-color: #dc3545 !important; color: white; }
+        #hint-box { margin-top: 15px; padding: 10px; background: #334155; color: white; border-radius: 8px; display: none; }
+        .nav-controls { display: flex; justify-content: space-between; margin-top: 20px; }
+        .nav-btn { padding: 10px 20px; border: none; border-radius: 8px; color: white; font-weight: bold; }
+        #results-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 100; }
+    </style>
+</head>
+<body>
+
+<div id="results-screen">
+    <h1 id="res-emoji"></h1>
+    <h2 id="res-msg"></h2>
+    <button class="nav-btn" style="background:#4a90e2" onclick="location.reload()">🔄 Try Again</button>
+</div>
+
+<div class="quiz-card">
+    <div class="header">
+        <span id="q-count">Q: 1/13</span>
+        <span id="score-display">Score: 0</span>
+    </div>
+    <div id="game-content">
+        <span class="emoji" id="q-emoji">☀️</span>
+        <span class="q-text" id="q-text">uses energy of sunlight to produce glucose</span>
+        <div class="options" id="options-grid"></div>
+        <div id="hint-box"></div>
+    </div>
+    <div class="nav-controls">
+        <button class="nav-btn" style="background:#94a3b8" onclick="goBack()">Back</button>
+        <button class="nav-btn" id="next-btn" style="background:#4a90e2; visibility:hidden" onclick="goNext()">Next →</button>
+    </div>
+</div>
+
+<script>
+    var quizData = [
+        {e:"☀️", q:"Uses the energy of sunlight to produce glucose.", a:"H. Chloroplast", o:["H. Chloroplast", "B. Mitochondria", "J. Cell Wall"], h:"Think green! Plants use this for photosynthesis."},
+        {e:"🏗️", q:"Provides strength and shape; network of protein fibers.", a:"I. Cytoskeleton", o:["I. Cytoskeleton", "K. Cytoplasm", "L. Lysosome"], h:"It acts like the skeleton of the cell."},
+        {e:"🧠", q:"Control center of the cell; contains DNA.", a:"E. Nucleus", o:["E. Nucleus", "D. Nucleolus", "C. Cell Membrane"], h:"The 'Brain' of the cell."},
+        {e:"🛡️", q:"Surrounds internal parts; controls passage.", a:"C. Cell Membrane", o:["C. Cell Membrane", "J. Cell Wall", "K. Cytoplasm"], h:"The gatekeeper or skin."},
+        {e:"♻️", q:"Vesicle that contains substances that break down materials.", a:"L. Lysosome", o:["L. Lysosome", "F. Vacuole", "G. Golgi Body"], h:"The cleanup crew!"},
+        {e:"⚡", q:"Produces energy.", a:"B. Mitochondria", o:["B. Mitochondria", "H. Chloroplast", "A. Ribosome"], h:"The powerhouse of the cell."},
+        {e:"🧱", q:"Provides rigid structure and protection; made of cellulose.", a:"J. Cell Wall", o:["J. Cell Wall", "C. Cell Membrane", "I. Cytoskeleton"], h:"Tough outer layer in plants."},
+        {e:"💧", q:"Vesicle that provides storage of water and materials.", a:"F. Vacuole", o:["F. Vacuole", "L. Lysosome", "G. Golgi Body"], h:"Like a large storage bag."},
+        {e:"📦", q:"Packages and transports proteins from the ER.", a:"G. Golgi Body", o:["G. Golgi Body", "M. Endoplasmic Reticulum", "A. Ribosome"], h:"The cell's post office."},
+        {e:"🛣️", q:"ER; passageways that transport proteins.", a:"M. Endoplasmic Reticulum", o:["M. Endoplasmic Reticulum", "G. Golgi Body", "I. Cytoskeleton"], h:"The cell highway system."},
+        {e:"🧪", q:"Everything inside except for the nucleus.", a:"K. Cytoplasm", o:["K. Cytoplasm", "C. Cell Membrane", "F. Vacuole"], h:"The jelly-like filling."},
+        {e:"⚪", q:"Composed of protein and RNA; involves ribosome production.", a:"D. Nucleolus", o:["D. Nucleolus", "E. Nucleus", "A. Ribosome"], h:"The small spot inside the nucleus."},
+        {e:"🔘", q:"Where proteins are made; the dots.", a:"A. Ribosome", o:["A. Ribosome", "B. Mitochondria", "M. Endoplasmic Reticulum"], h:"Tiny protein factories."}
+    ];
+
+    var cur = 0;
+    var score = 0;
+    var firstTry = true;
+    var finished = [0,0,0,0,0,0,0,0,0,0,0,0,0]; // Tracks completion
+
+    function render() {
+        var d = quizData[cur];
+        document.getElementById('q-count').innerHTML = "Q: " + (cur+1) + "/13";
+        document.getElementById('q-emoji').innerHTML = d.e;
+        document.getElementById('q-text').innerHTML = d.q;
+        document.getElementById('hint-box').style.display = "none";
+        document.getElementById('next-btn').style.visibility = finished[cur] ? "visible" : "hidden";
+        
+        var grid = document.getElementById('options-grid');
+        grid.innerHTML = "";
+        firstTry = true;
+
+        for(var i=0; i<d.o.length; i++) {
+            var btn = document.createElement('button');
+            btn.className = "opt-btn";
+            btn.innerHTML = d.o[i];
+            if(finished[cur] && d.o[i] === d.a) btn.className += " correct";
+            btn.onclick = (function(opt){ 
+                return function(){ check(this, opt); }; 
+            })(d.o[i]);
+            grid.appendChild(btn);
+        }
+    }
+
+    function check(btn, sel) {
+        var d = quizData[cur];
+        if(sel === d.a) {
+            btn.className = "opt-btn correct";
+            if(firstTry && !finished[cur]) {
+                score++;
+                document.getElementById('score-display').innerHTML = "Score: " + score;
+            }
+            finished[cur] = 1;
+            document.getElementById('next-btn').style.visibility = "visible";
+            document.getElementById('hint-box').style.display = "none";
+        } else {
+            btn.className = "opt-btn wrong";
+            firstTry = false;
+            document.getElementById('hint-box').innerHTML = "💡 <b>Hint:</b> " + d.h;
+            document.getElementById('hint-box').style.display = "block";
+        }
+    }
+
+    function goNext() {
+        if(cur < 12) { cur++; render(); } 
+        else { showResults(); }
+    }
+    
+    function goBack() { if(cur > 0) { cur--; render(); } }
+
+    function showResults() {
+        var p = (score / 13) * 100;
+        var screen = document.getElementById('results-screen');
+        screen.style.display = "flex";
+        
+        if(p < 60) {
+            document.getElementById('res-emoji').innerHTML = "🤪🫠";
+            document.getElementById('res-msg').innerHTML = "Brain-cell reboot needed! Give it another go!";
+        } else if(p < 100) {
+            document.getElementById('res-emoji').innerHTML = "😎🔥";
+            document.getElementById('res-msg').innerHTML = "So close! You're almost a Cell Expert!";
+        } else {
+            document.getElementById('res-emoji').innerHTML = "🎈✨🌟🏆🌟✨🎈";
+            document.getElementById('res-msg').innerHTML = "PERFECT 100%! You are a Cell Master!";
+        }
+    }
+
+    render(); // Start immediately
+</script>
+</body>
+</html>
